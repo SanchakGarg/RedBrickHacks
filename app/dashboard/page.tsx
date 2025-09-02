@@ -1,4 +1,5 @@
-export default function dashboard (){
-    return (<div>
-    </div>)
+import { redirect } from "next/navigation"
+
+export default function DashboardPage() {
+  redirect("/dashboard/home")
 }

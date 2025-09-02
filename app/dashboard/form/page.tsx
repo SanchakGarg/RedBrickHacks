@@ -13,6 +13,19 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { Calendar as CalendarIcon } from 'lucide-react';
+import { format } from 'date-fns';
+
+// Helper function to count words
+const countWords = (text: string) => {
+  return text?.trim().split(/\s+/).filter(word => word.length > 0).length || 0;
+};
+
+// Custom validation for word count
+const wordCountValidation = (minWords: number, message: string) => 
+  z.string().refine((text) => countWords(text) >= minWords, message);
 
 // Zod validation schema
 const registrationSchema = z.object({
@@ -29,16 +42,16 @@ const registrationSchema = z.object({
   howDidYouHear: z.string().min(1, "Please select how you heard about RBH"),
   background: z.string().min(50, "Please provide at least 50 characters about your background"),
   gitLink: z.string().optional(),
-  realWorldProblem: z.string().min(80, "Please write at least 80 words (approximately 100 words)"),
+  realWorldProblem: wordCountValidation(80, "Please write at least 80 words"),
   uniquePerspective: z.string().min(50, "Please describe your unique perspective"),
-  proposedSolution: z.string().min(120, "Please provide at least 120 words (approximately 150 words)"),
-  risks: z.string().min(100, "Please list and address at least three risks"),
+  proposedSolution: wordCountValidation(120, "Please provide at least 120 words"),
+  risks: wordCountValidation(50, "Please provide at least 50 words describing three risks"),
   socialImpact: z.string().min(50, "Please describe how you'll measure social impact"),
   pitchVideoLink: z.string().url("Please provide a valid video URL"),
   availableForBothPhases: z.boolean().refine(val => val === true, "You must be available for both phases"),
   agreeToConduct: z.boolean().refine(val => val === true, "You must agree to the code of conduct"),
   consentToMarketing: z.boolean(),
-  hypotheticalResponse: z.string().min(200, "Please provide at least 200 words")
+  hypotheticalResponse: wordCountValidation(200, "Please provide at least 200 words")
 });
 
 type FormData = z.infer<typeof registrationSchema>;
@@ -46,14 +59,14 @@ type FormData = z.infer<typeof registrationSchema>;
 export default function RBHRegistrationForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date>();
 
   const {
     register,
     handleSubmit,
     formState: { errors },
     setValue,
-    watch,
-    reset
+    watch
   } = useForm<FormData>({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
@@ -67,7 +80,6 @@ export default function RBHRegistrationForm() {
 
   const onSubmit = async (data: FormData) => {
     setIsSubmitting(true);
-    setSubmitSuccess(false);
 
     try {
       // Simulate API call
@@ -75,17 +87,27 @@ export default function RBHRegistrationForm() {
       
       console.log('Registration submitted:', data);
       setSubmitSuccess(true);
-      reset();
     } catch (error) {
       console.error('Submission error:', error);
-    } finally {
       setIsSubmitting(false);
     }
+    // Note: We don't set isSubmitting to false on success to keep form disabled
   };
 
   const wordCount = (text: string) => {
-    return text?.trim().split(/\s+/).filter(word => word.length > 0).length || 0;
+    return countWords(text);
   };
+
+  const handleDateSelect = (date: Date | undefined) => {
+    if (submitSuccess) return; // Prevent interaction after submission
+    setSelectedDate(date);
+    if (date) {
+      const formattedDate = format(date, 'dd/MM/yyyy');
+      setValue('dateOfBirth', formattedDate);
+    }
+  };
+
+  const isFormDisabled = submitSuccess || isSubmitting;
 
   return (
     <div className="min-h-screen p-4">
@@ -93,10 +115,10 @@ export default function RBHRegistrationForm() {
         <Card>
           <CardHeader>
             <CardTitle className="text-3xl font-bold text-center">
-              RBH Registration Form
+            Registration Form
             </CardTitle>
             <CardDescription className="text-center text-lg">
-              Join us in building solutions for India's challenges
+              {/* Join us in building solutions for India's challenges */}
             </CardDescription>
           </CardHeader>
           
@@ -125,6 +147,7 @@ export default function RBHRegistrationForm() {
                       {...register('fullName')}
                       className={errors.fullName ? 'border-red-500' : ''}
                       placeholder="Enter your full name"
+                      disabled={isFormDisabled}
                     />
                     {errors.fullName && <p className="text-sm text-red-600">{errors.fullName.message}</p>}
                   </div>
@@ -137,6 +160,7 @@ export default function RBHRegistrationForm() {
                       {...register('email')}
                       className={errors.email ? 'border-red-500' : ''}
                       placeholder="your.email@example.com"
+                      disabled={isFormDisabled}
                     />
                     {errors.email && <p className="text-sm text-red-600">{errors.email.message}</p>}
                   </div>
@@ -148,13 +172,14 @@ export default function RBHRegistrationForm() {
                       {...register('institution')}
                       className={errors.institution ? 'border-red-500' : ''}
                       placeholder="Your university/college name"
+                      disabled={isFormDisabled}
                     />
                     {errors.institution && <p className="text-sm text-red-600">{errors.institution.message}</p>}
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="yearOfStudy">Year of Study / Graduation *</Label>
-                    <Select onValueChange={(value) => setValue('yearOfStudy', value)}>
+                    <Select onValueChange={(value) => setValue('yearOfStudy', value)} disabled={isFormDisabled}>
                       <SelectTrigger className={errors.yearOfStudy ? 'border-red-500' : ''}>
                         <SelectValue placeholder="Select your year" />
                       </SelectTrigger>
@@ -188,18 +213,47 @@ export default function RBHRegistrationForm() {
                       {...register('phoneNumber')}
                       className={errors.phoneNumber ? 'border-red-500' : ''}
                       placeholder="+91 9876543210"
+                      disabled={isFormDisabled}
                     />
                     {errors.phoneNumber && <p className="text-sm text-red-600">{errors.phoneNumber.message}</p>}
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="dateOfBirth">Date of Birth / Age *</Label>
-                    <Input
-                      id="dateOfBirth"
-                      {...register('dateOfBirth')}
-                      className={errors.dateOfBirth ? 'border-red-500' : ''}
-                      placeholder="DD/MM/YYYY or Age"
-                    />
+                    <div className="flex gap-2">
+                      <Input
+                        id="dateOfBirth"
+                        {...register('dateOfBirth')}
+                        className={errors.dateOfBirth ? 'border-red-500' : ''}
+                        placeholder="DD/MM/YYYY"
+                        value={watchedFields.dateOfBirth || ''}
+                        onChange={(e) => setValue('dateOfBirth', e.target.value)}
+                        disabled={isFormDisabled}
+                      />
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className={errors.dateOfBirth ? 'border-red-500' : ''}
+                            disabled={isFormDisabled}
+                          >
+                            <CalendarIcon className="h-4 w-4" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={selectedDate}
+                            onSelect={handleDateSelect}
+                            disabled={(date) =>
+                              date > new Date() || date < new Date("1900-01-01") || isFormDisabled
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
                     {errors.dateOfBirth && <p className="text-sm text-red-600">{errors.dateOfBirth.message}</p>}
                   </div>
 
@@ -210,13 +264,14 @@ export default function RBHRegistrationForm() {
                       {...register('city')}
                       className={errors.city ? 'border-red-500' : ''}
                       placeholder="Enter your city"
+                      disabled={isFormDisabled}
                     />
                     {errors.city && <p className="text-sm text-red-600">{errors.city.message}</p>}
                   </div>
 
                   <div className="space-y-2">
                     <Label htmlFor="primaryTrack">Primary Track Choice *</Label>
-                    <Select onValueChange={(value) => setValue('primaryTrack', value)}>
+                    <Select onValueChange={(value) => setValue('primaryTrack', value)} disabled={isFormDisabled}>
                       <SelectTrigger className={errors.primaryTrack ? 'border-red-500' : ''}>
                         <SelectValue placeholder="Select your primary track" />
                       </SelectTrigger>
@@ -232,7 +287,7 @@ export default function RBHRegistrationForm() {
 
                   <div className="space-y-2">
                     <Label htmlFor="gender">Gender *</Label>
-                    <Select onValueChange={(value) => setValue('gender', value)}>
+                    <Select onValueChange={(value) => setValue('gender', value)} disabled={isFormDisabled}>
                       <SelectTrigger className={errors.gender ? 'border-red-500' : ''}>
                         <SelectValue placeholder="Select gender" />
                       </SelectTrigger>
@@ -248,7 +303,7 @@ export default function RBHRegistrationForm() {
 
                   <div className="space-y-2">
                     <Label htmlFor="attendedBefore">Have you attended RBH before? *</Label>
-                    <Select onValueChange={(value) => setValue('attendedBefore', value)}>
+                    <Select onValueChange={(value) => setValue('attendedBefore', value)} disabled={isFormDisabled}>
                       <SelectTrigger className={errors.attendedBefore ? 'border-red-500' : ''}>
                         <SelectValue placeholder="Select option" />
                       </SelectTrigger>
@@ -265,7 +320,7 @@ export default function RBHRegistrationForm() {
 
                   <div className="space-y-2">
                     <Label htmlFor="howDidYouHear">How did you hear about RBH? *</Label>
-                    <Select onValueChange={(value) => setValue('howDidYouHear', value)}>
+                    <Select onValueChange={(value) => setValue('howDidYouHear', value)} disabled={isFormDisabled}>
                       <SelectTrigger className={errors.howDidYouHear ? 'border-red-500' : ''}>
                         <SelectValue placeholder="Select source" />
                       </SelectTrigger>
@@ -302,6 +357,7 @@ export default function RBHRegistrationForm() {
                       className={errors.background ? 'border-destructive' : ''}
                       placeholder="Describe your current studies, relevant experience, hackathon participation, projects..."
                       rows={4}
+                      disabled={isFormDisabled}
                     />
                     {errors.background && <p className="text-sm text-destructive">{errors.background.message}</p>}
                   </div>
@@ -312,6 +368,7 @@ export default function RBHRegistrationForm() {
                       id="gitLink"
                       {...register('gitLink')}
                       placeholder="https://github.com/yourusername"
+                      disabled={isFormDisabled}
                     />
                   </div>
                 </div>
@@ -323,7 +380,7 @@ export default function RBHRegistrationForm() {
               <section>
                 <h2 className="text-2xl font-bold mb-6 flex items-center">
                   <span className="rounded-full w-8 h-8 flex items-center justify-center text-sm mr-3 bg-primary text-primary-foreground">4</span>
-                  Motivation & Context Questions
+                  Motivation & Context 
                 </h2>
                 
                 <div className="space-y-6">
@@ -335,6 +392,7 @@ export default function RBHRegistrationForm() {
                       className={errors.realWorldProblem ? 'border-red-500' : ''}
                       placeholder="Describe the problem and why it matters to you..."
                       rows={4}
+                      disabled={isFormDisabled}
                     />
                     <div className="flex justify-between items-center">
                       {errors.realWorldProblem && <p className="text-sm text-red-600">{errors.realWorldProblem.message}</p>}
@@ -350,6 +408,7 @@ export default function RBHRegistrationForm() {
                       className={errors.uniquePerspective ? 'border-red-500' : ''}
                       placeholder="Describe your unique perspective..."
                       rows={3}
+                      disabled={isFormDisabled}
                     />
                     {errors.uniquePerspective && <p className="text-sm text-red-600">{errors.uniquePerspective.message}</p>}
                   </div>
@@ -362,7 +421,7 @@ export default function RBHRegistrationForm() {
               <section>
                 <h2 className="text-2xl font-bold mb-6 flex items-center">
                   <span className="rounded-full w-8 h-8 flex items-center justify-center text-sm mr-3 bg-primary text-primary-foreground">5</span>
-                  Idea & Innovation Prompts
+                  Idea & Innovation
                 </h2>
                 
                 <div className="space-y-6">
@@ -374,6 +433,7 @@ export default function RBHRegistrationForm() {
                       className={errors.proposedSolution ? 'border-red-500' : ''}
                       placeholder="Describe your solution and innovation..."
                       rows={5}
+                      disabled={isFormDisabled}
                     />
                     <div className="flex justify-between items-center">
                       {errors.proposedSolution && <p className="text-sm text-red-600">{errors.proposedSolution.message}</p>}
@@ -389,6 +449,7 @@ export default function RBHRegistrationForm() {
                       className={errors.risks ? 'border-red-500' : ''}
                       placeholder="1. Risk: ... Solution: ..."
                       rows={4}
+                      disabled={isFormDisabled}
                     />
                     {errors.risks && <p className="text-sm text-red-600">{errors.risks.message}</p>}
                   </div>
@@ -401,6 +462,7 @@ export default function RBHRegistrationForm() {
                       className={errors.socialImpact ? 'border-red-500' : ''}
                       placeholder="Describe your impact measurement strategy..."
                       rows={3}
+                      disabled={isFormDisabled}
                     />
                     {errors.socialImpact && <p className="text-sm text-red-600">{errors.socialImpact.message}</p>}
                   </div>
@@ -424,6 +486,7 @@ export default function RBHRegistrationForm() {
                       {...register('pitchVideoLink')}
                       className={errors.pitchVideoLink ? 'border-destructive' : ''}
                       placeholder="https://youtube.com/watch?v=..."
+                      disabled={isFormDisabled}
                     />
                     {errors.pitchVideoLink && <p className="text-sm text-destructive">{errors.pitchVideoLink.message}</p>}
                   </div>
@@ -433,6 +496,7 @@ export default function RBHRegistrationForm() {
                       <Checkbox
                         id="availableForBothPhases"
                         onCheckedChange={(checked) => setValue('availableForBothPhases', Boolean(checked))}
+                        disabled={isFormDisabled}
                       />
                       <Label htmlFor="availableForBothPhases">
                         Available for both phases (Sept 11 – Oct 11, 2025 online; Jan 17 – 19, 2026 onsite)? *
@@ -444,9 +508,10 @@ export default function RBHRegistrationForm() {
                       <Checkbox
                         id="agreeToConduct"
                         onCheckedChange={(checked) => setValue('agreeToConduct', Boolean(checked))}
+                        disabled={isFormDisabled}
                       />
                       <Label htmlFor="agreeToConduct">
-                        Agree to hackathon code of conduct and IP guidelines? *
+                        Agree to hackathon code of conduct and intellectual property guidelines? *
                       </Label>
                     </div>
                     {errors.agreeToConduct && <p className="text-sm text-destructive">{errors.agreeToConduct.message}</p>}
@@ -455,6 +520,7 @@ export default function RBHRegistrationForm() {
                       <Checkbox
                         id="consentToMarketing"
                         onCheckedChange={(checked) => setValue('consentToMarketing', Boolean(checked))}
+                        disabled={isFormDisabled}
                       />
                       <Label htmlFor="consentToMarketing">
                         Consent to marketing emails from sponsors? *
@@ -476,7 +542,11 @@ export default function RBHRegistrationForm() {
                 <div className="space-y-4">
                   <div className="bg-muted p-4 rounded-lg border-l-4 border-primary">
                     <p className="text-sm leading-relaxed">
-                      <strong>Scenario:</strong> Your team learns 36 hours before final pitch that your prototype fails a key requirement and lacks innovation. How do you handle this crisis?
+                      <strong>Scenario:</strong> In Round 2 at Ashoka University, your interdisciplinary team learns 36 hours before the final pitch that your working prototype not only fails a key technical requirement but also lacks the innovative edge you promised judges in Round 1. You still have time to pivot—yet you must balance fixing the flaw, ideating a new differentiator, coordinating with teammates, and polishing the final presentation. In 200–250 words, describe:
+                      <br/>1. How you'd re‐prioritize tasks and roles across your team to tackle both the technical fix and the innovation boost.
+                      <br/>2. What process you'd follow to ensure high quality under this time pressure (e.g., testing, peer‐reviews, incremental milestones).
+                      <br/>3. How you'd maintain morale and ownership among all members.
+                      <br/>4. One concrete idea you'd introduce or refine to make your project truly stand out.
                     </p>
                   </div>
 
@@ -488,6 +558,7 @@ export default function RBHRegistrationForm() {
                       className={errors.hypotheticalResponse ? 'border-destructive' : ''}
                       placeholder="Describe your crisis management approach..."
                       rows={8}
+                      disabled={isFormDisabled}
                     />
                     <div className="flex justify-between items-center">
                       {errors.hypotheticalResponse && <p className="text-sm text-destructive">{errors.hypotheticalResponse.message}</p>}
@@ -501,10 +572,10 @@ export default function RBHRegistrationForm() {
                 <Button
                   type="submit"
                   className="w-full font-semibold py-4 text-lg"
-                  disabled={isSubmitting}
+                  disabled={isFormDisabled}
                   size="lg"
                 >
-                  {isSubmitting ? 'Submitting Registration...' : 'Submit Registration'}
+                  {isSubmitting ? 'Submitting...' : submitSuccess ? 'Submitted Successfully' : 'Submit Registration'}
                 </Button>
               </div>
             </form>
